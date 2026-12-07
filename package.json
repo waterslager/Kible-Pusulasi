@@ -1,0 +1,10 @@
+{
+  "name": "kible-pusulasi",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  }
+}
