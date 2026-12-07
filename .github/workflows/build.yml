@@ -37,6 +37,77 @@ jobs:
           sed -i 's#<application#<uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <application#' "$MANIFEST"
           grep -n "uses-permission" "$MANIFEST"
 
+      - name: Ozel titresim eklentisini ekle (alarm kullanimli)
+        run: |
+          DIR=android/app/src/main/java/com/kible/pusulasi
+          mkdir -p "$DIR"
+          cat > "$DIR/KibleVibratePlugin.java" <<'JAVA'
+          package com.kible.pusulasi;
+
+          import android.content.Context;
+          import android.media.AudioAttributes;
+          import android.os.Build;
+          import android.os.VibrationEffect;
+          import android.os.Vibrator;
+          import android.os.VibratorManager;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "KibleVibrate")
+          public class KibleVibratePlugin extends Plugin {
+
+              @SuppressWarnings("deprecation")
+              @PluginMethod
+              public void vibrate(PluginCall call) {
+                  Integer d = call.getInt("duration", 300);
+                  int duration = (d == null) ? 300 : d;
+
+                  Vibrator v;
+                  if (Build.VERSION.SDK_INT >= 31) {
+                      VibratorManager vm = (VibratorManager) getContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                      v = (vm == null) ? null : vm.getDefaultVibrator();
+                  } else {
+                      v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+                  }
+                  if (v == null || !v.hasVibrator()) {
+                      call.reject("Bu cihazda titresim motoru yok");
+                      return;
+                  }
+
+                  try {
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          AudioAttributes attrs = new AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_ALARM)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                              .build();
+                          v.vibrate(VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE), attrs);
+                      } else {
+                          v.vibrate(duration);
+                      }
+                      call.resolve();
+                  } catch (Exception e) {
+                      call.reject("Titresim hatasi: " + e.getMessage());
+                  }
+              }
+          }
+          JAVA
+          cat > "$DIR/MainActivity.java" <<'JAVA'
+          package com.kible.pusulasi;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(KibleVibratePlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
+
       - name: Web dosyalarini aktar
         run: npx cap sync android
 
