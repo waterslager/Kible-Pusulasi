@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101c18">
+<title>Kıble Pusulası</title>
+
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: #101c18; }
+
+:root {
+  --good: #35e58b;
+  --good-soft: #b9f5d4;
+  --bad: #e74c3c;
+  --bad-text: #ff7d6e;
+  --idle: #7f948a;
+
+  /* durum rengi (JS sınıfla değiştirir) */
+  --c: var(--idle);
+  --c-text: #c9d8cf;
+  --c2: #d5e2da;
+}
+#app.ok   { --c: var(--good); --c-text: var(--good); --c2: var(--good-soft); }
+#app.bad  { --c: var(--bad);  --c-text: var(--bad-text); --c2: #d5e2da; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Times New Roman", Times, "Liberation Serif", serif;
+  background: radial-gradient(circle at top, #203c30, #101c18 70%);
+  color: #fff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.container { width: 100%; max-width: 420px; text-align: center; }
+
+h1 { font-size: 31px; margin: 0 0 6px; font-weight: 700; letter-spacing: .2px; }
+.subtitle { color: #a8c2b3; font-size: 17px; margin-bottom: 22px; }
+
+/* ---------- Pusula ---------- */
+.compass {
+  width: 100%;
+  max-width: 330px;
+  aspect-ratio: 1;
+  margin: 0 auto 20px;
+  filter: drop-shadow(0 0 18px rgba(0,0,0,.55));
+}
+.compass svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+.tick   { stroke: #9db5a8; stroke-linecap: round; }
+.axis   { stroke: #9db5a8; stroke-width: 1; opacity: .16; }
+.letter { font-size: 21px; font-weight: 700; fill: #a8c2b3; text-anchor: middle; dominant-baseline: central; }
+.letter.n { fill: var(--c); font-size: 25px; transition: fill .2s; }
+
+.nt { fill: var(--c);  transition: fill .2s; }
+.nb { fill: var(--c2); transition: fill .2s; }
+.bring { fill: #14251e; stroke: var(--c); stroke-width: 1.6; transition: stroke .2s; }
+.hub { fill: #f5d76e; stroke: #fff; stroke-width: 3.2; }
+
+/* ---------- Yönlendirme rozeti ---------- */
+.dir[hidden] { display: none; }
+.dir {
+  margin-top: 4px;
+  display: inline-flex; align-items: center; gap: 12px;
+  min-width: 250px; justify-content: center;
+  padding: 7px 22px 7px 8px;
+  border: 1.6px solid var(--c); border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+  transition: border-color .2s, background .2s;
+}
+.dir .chip {
+  width: 62px; height: 38px; border-radius: 999px; flex: none;
+  border: 1.6px solid var(--c);
+  background: color-mix(in srgb, var(--c) 24%, transparent);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--c-text);
+  transition: border-color .2s, background .2s;
+}
+.dir .txt { font-size: 25px; font-weight: 700; color: #eef5f0; white-space: nowrap; }
+.dir .deg { font-size: 25px; font-weight: 700; color: var(--c-text); min-width: 2.2ch; text-align: left; }
+#app.ok .dir .txt { color: var(--good); }
+#app.ok .dir .deg { display: none; }
+
+/* çift oklar yönlendirdiği tarafa doğru sürekli ileri-geri hareket eder */
+.chip svg { display: block; }
+.chip.l svg { animation: nudgeL 1.15s ease-in-out infinite; }
+.chip.r svg { animation: nudgeR 1.15s ease-in-out infinite; }
+@keyframes nudgeL { 0%,100% { transform: translateX(3px); } 50% { transform: translateX(-5px); } }
+@keyframes nudgeR { 0%,100% { transform: translateX(-3px); } 50% { transform: translateX(5px); } }
+
+/* ---------- Buton / aktif rozeti ---------- */
+button.start {
+  display: block; width: 100%; margin-top: 22px;
+  padding: 16px; border: 0; border-radius: 14px;
+  background: linear-gradient(180deg, #3bea94, #22c477);
+  color: #07150e; font: inherit; font-weight: 700; font-size: 21px; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(34,196,119,.25);
+}
+button.start:active { transform: scale(.985); }
+button.start:disabled { opacity: .75; cursor: wait; }
+button.start[hidden] { display: none; }
+
+
+/* ---------- Bilgi ---------- */
+.info {
+  background: #ffffff12; border: 1px solid #ffffff20; border-radius: 15px;
+  padding: 14px 16px; margin-top: 18px; line-height: 1.85; font-size: 17px;
+}
+
+.opts { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px; font-size: 16px; color: #b5c9bc; }
+.opts label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.opts input { width: 18px; height: 18px; accent-color: #35e58b; }
+.opts button {
+  font: inherit; font-size: 15px; color: #b5c9bc; background: transparent;
+  border: 1px solid #ffffff30; border-radius: 999px; padding: 4px 14px; cursor: pointer;
+}
+
+.status { color: #b5c9bc; font-size: 15px; margin-top: 14px; min-height: 20px; }
+.status.err { color: #ff8f82; }
+.note { font-size: 13px; color: #82998b; margin-top: 20px; line-height: 1.45; }
+
+#demoBox { display: none; margin-top: 14px; padding: 10px; background: #ffffff14; border-radius: 12px; font-size: 14px; }
+#demoBox input { width: 100%; }
+</style>
+</head>
+
+<body>
+<main class="container idle" id="app">
+
+  <h1>🕋 Kıble Pusulası</h1>
+  <div class="subtitle">Kâbe yönünü hassas şekilde bulun</div>
+
+  <div class="compass">
+    <svg viewBox="-165 -165 330 330" aria-label="Kıble pusulası">
+      <defs>
+        <radialGradient id="face" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#263d32"/>
+          <stop offset="1" stop-color="#14251e"/>
+        </radialGradient>
+      </defs>
+
+      <circle r="155" fill="url(#face)" stroke="#789184" stroke-width="5"/>
+
+      <!-- Pusula kartı: telefonla ters yönde döner (çizgiler + ölçek) -->
+      <g id="dial"></g>
+
+      <!-- Harfler: kartla birlikte konumlanır ama hep dik durur -->
+      <text class="letter n" id="lN">N</text>
+      <text class="letter" id="lE">E</text>
+      <text class="letter" id="lS">S</text>
+      <text class="letter" id="lW">W</text>
+
+      <!-- İbre + Kâbe rozeti -->
+      <g id="needle" visibility="hidden">
+        <polygon class="nt" points="0,-74 11,0 0,-16 -11,0"/>
+        <polygon class="nb" points="0,16 11,0 0,74 -11,0"/>
+        <g transform="translate(0,-101)">
+          <g id="bcounter">
+            <g id="binner">
+              <circle class="bring" r="20"/>
+              <!-- Kâbe: simge tam ortada (x -13..13, y -12..12) -->
+              <g>
+                <polygon points="-13,-8 -4,-12 13,-12 4,-8" fill="#868a96"/>
+                <polygon points="-13,-8 4,-8 4,12 -13,12" fill="#5a5d68"/>
+                <polygon points="4,-8 13,-12 13,8 4,12" fill="#3b3d47"/>
+                <polygon points="-13,-4 4,-4 4,0 -13,0" fill="#f2b630"/>
+                <polygon points="4,-4 13,-8 13,-4 4,0" fill="#c98f19"/>
+                <rect x="-6" y="3" width="5" height="9" fill="#f2b630"/>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+
+      <circle class="hub" r="11"/>
+    </svg>
+  </div>
+
+  <div class="dir" id="dir" aria-live="polite" hidden>
+    <span class="chip" id="chip"></span>
+    <span class="txt" id="dirTxt"></span>
+    <span class="deg" id="dirDeg"></span>
+  </div>
+
+  <button class="start" id="startBtn">Pusulayı Başlat</button>
+
+  <div class="info">
+    <div>Telefon yönü: <strong id="heading">--°</strong></div>
+    <div>Kıble açısı: <strong id="qibla">--°</strong></div>
+  </div>
+
+  <div class="opts">
+    <label><input type="checkbox" id="vibToggle" checked> Titreşim</label>
+  </div>
+
+  <div class="status" id="status">Sensör başlatılmayı bekliyor.</div>
+
+  <div id="demoBox">
+    <b>Test modu</b> — telefon yönü:
+    <input type="range" id="demoRange" min="0" max="360" step="0.5" value="100">
+  </div>
+
+  <div class="note">
+    En iyi sonuç için telefonu yatay ve düz tutun. Metal eşyalardan ve
+    manyetik alanlardan uzak durun.
+  </div>
+
+</main>
+
+<script>
+"use strict";
+
+/* =====================================================================
+ *  AYARLAR
+ * ===================================================================== */
+const KAABA = { lat: 21.4225, lon: 39.8262 };
+
+const CFG = {
+  ALIGN_ENTER: 3,          // ° — içine girince "kıble yönünde"
+  ALIGN_EXIT: 6,           // ° — dışına çıkınca yeşil biter (yanıp sönmeyi önler)
+  DWELL_MS: 120,           // ms — titreşimden önce yönde kalma süresi
+  BUZZ_COOLDOWN: 1200,     // ms — iki uyarı arası en az süre
+  BUZZ_PATTERN: [350, 120, 350],
+  SMOOTH_MIN: 0.07,        // yavaş harekette çok yumuşak (titreme yok)
+  SMOOTH_MAX: 0.55,        // hızlı dönüşte hızlı takip
+  SMOOTH_RANGE: 40,        // ° — bu farkta SMOOTH_MAX'a ulaşır
+  POP_PERIOD: 2600,        // ms — Kâbe halkasının bir ileri-geri turu (yavaş = yumuşak)
+  POP_AMOUNT: 0.065        // büyüme miktarı (0.065 = ±%6,5)
+};
+
+/* =====================================================================
+ *  YARDIMCILAR
+ * ===================================================================== */
+const $ = id => document.getElementById(id);
+const toRad = d => d * Math.PI / 180;
+const toDeg = r => r * 180 / Math.PI;
+const norm360 = a => ((a % 360) + 360) % 360;
+const angleDiff = (target, current) => ((target - current + 540) % 360) - 180;
+
+function calculateQibla(lat, lon) {
+  const p1 = toRad(lat), p2 = toRad(KAABA.lat), dl = toRad(KAABA.lon - lon);
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return norm360(toDeg(Math.atan2(y, x)));
+}
+
+/* =====================================================================
+ *  DURUM
+ * ===================================================================== */
+const S = {
+  qibla: null,
+  smooth: null,          // filtrelenmiş, SARILMAMIŞ yön (359→0 sıçraması olmaz)
+  started: false,
+  gotAbsolute: false,
+  relativeOnly: false,
+  flatMode: true,
+  aligned: false,
+  alignedSince: 0,
+  buzzedThisEntry: false,
+  lastBuzz: 0,
+  popLevel: 0,           // 0..1 — vurgunun yumuşak açılıp kapanması
+  popPhase0: 0,
+  lastDir: ""
+};
+
+/* =====================================================================
+ *  PUSULA KARTI (çizgiler)
+ * ===================================================================== */
+(function buildDial() {
+  let h = `<line class="axis" x1="0" y1="-100" x2="0" y2="100"/><line class="axis" x1="-100" y1="0" x2="100" y2="0"/>`;
+  for (let a = 0; a < 360; a += 5) {
+    let len, w, op;
+    if (a % 90 === 0)      { len = 16; w = 2.6; op = 1; }
+    else if (a % 45 === 0) { len = 13; w = 2.0; op = .9; }
+    else if (a % 15 === 0) { len = 9;  w = 1.5; op = .7; }
+    else                   { len = 5;  w = 1.0; op = .4; }
+    h += `<line class="tick" stroke-width="${w}" opacity="${op}" x1="0" y1="-147" x2="0" y2="${-147 + len}" transform="rotate(${a})"/>`;
+  }
+  $("dial").innerHTML = h;
+})();
+
+const LETTERS = [[$("lN"), 0], [$("lE"), 90], [$("lS"), 180], [$("lW"), 270]];
+const LETTER_R = 120;
+
+/* =====================================================================
+ *  YÖN HESABI (eğim telafili)
+ * ===================================================================== */
+function screenAngle() {
+  return (screen.orientation && typeof screen.orientation.angle === "number")
+    ? screen.orientation.angle
+    : (typeof window.orientation === "number" ? window.orientation : 0);
+}
+
+// Telefon yatayken ekranın üst kenarının, dikken arka yüzün baktığı yön.
+function headingFromEuler(alpha, beta, gamma) {
+  const a = toRad(alpha), b = toRad(beta), g = toRad(gamma);
+  const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b),
+        cG = Math.cos(g), sG = Math.sin(g);
+  const zUp = cB * cG;
+
+  if (S.flatMode && Math.abs(zUp) < 0.5) S.flatMode = false;
+  else if (!S.flatMode && Math.abs(zUp) > 0.62) S.flatMode = true;
+
+  if (S.flatMode) {
+    return norm360(toDeg(Math.atan2(-sA * cB, cA * cB)) + screenAngle());
+  }
+  const ex = cA * sG + sA * sB * cG;
+  const ey = sA * sG - cA * sB * cG;
+  return norm360(toDeg(Math.atan2(-ex, -ey)));
+}
+
+function headingFromEvent(e) {
+  if (typeof e.webkitCompassHeading === "number" && !isNaN(e.webkitCompassHeading)) {
+    return norm360(e.webkitCompassHeading);                      // iOS Safari
+  }
+  if (e.absolute === true && typeof e.alpha === "number") {      // Android / Chrome
+    if (typeof e.beta === "number" && typeof e.gamma === "number") {
+      return headingFromEuler(e.alpha, e.beta, e.gamma);
+    }
+    return norm360(360 - e.alpha + screenAngle());
+  }
+  return null;
+}
+
+/* =====================================================================
+ *  DÜŞÜK GEÇİREN FİLTRE (uyarlamalı, dairesel)
+ * ===================================================================== */
+function feed(raw) {
+  if (S.smooth === null) { S.smooth = raw; return; }
+  const d = angleDiff(raw, S.smooth);
+  const k = Math.min(1, Math.abs(d) / CFG.SMOOTH_RANGE);
+  S.smooth += (CFG.SMOOTH_MIN + (CFG.SMOOTH_MAX - CFG.SMOOTH_MIN) * k) * d;
+}
+
+/* =====================================================================
+ *  UYARI: TİTREŞİM
+ * ===================================================================== */
+// Capacitor/Cordova uygulamasında yerel titreşim (Haptics) kullanılır,
+// yoksa tarayıcının navigator.vibrate'i denenir.
+function nativeHaptics() {
+  const C = window.Capacitor;
+  return (C && C.Plugins && C.Plugins.Haptics) ? C.Plugins.Haptics : null;
+}
+
+function vibrateNow(pattern) {
+  const H = nativeHaptics();
+  if (H) {
+    try {
+      const p = Array.isArray(pattern) ? pattern : [pattern];
+      let t = 0;
+      p.forEach((ms, i) => {
+        if (i % 2 === 0) setTimeout(() => { try { H.vibrate({ duration: ms }); } catch (_) {} }, t);
+        t += ms;
+      });
+      return true;
+    } catch (_) {}
+  }
+  if (!("vibrate" in navigator)) return false;
+  try { return navigator.vibrate(pattern) === true; } catch (_) { return false; }
+}
+
+function alertUser() {
+  const now = performance.now();
+  if (now - S.lastBuzz < CFG.BUZZ_COOLDOWN) return;
+  S.lastBuzz = now;
+  if ($("vibToggle").checked) vibrateNow(CFG.BUZZ_PATTERN);
+}
+
+/* =====================================================================
+ *  EKRAN
+ * ===================================================================== */
+const app = $("app"), needle = $("needle"), dial = $("dial"),
+      bcounter = $("bcounter"), binner = $("binner"),
+      dirEl = $("dir"), dirTxt = $("dirTxt"), dirDeg = $("dirDeg"), chip = $("chip");
+
+const ICON_L = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>`;
+const ICON_R = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>`;
+const ICON_OK = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+
+function setState(cls) {
+  if (!app.classList.contains(cls)) {
+    app.classList.remove("idle", "ok", "bad");
+    app.classList.add(cls);
+  }
+}
+
+function setDirUI(key, icon, text) {
+  if (S.lastDir !== key) {
+    S.lastDir = key;
+    chip.innerHTML = icon;
+    chip.className = "chip" + (key === "l" || key === "r" ? " " + key : "");
+    dirTxt.textContent = text;
+  }
+}
+
+function placeLetters(U) {
+  for (const [el, a] of LETTERS) {
+    const r = toRad(a - U);
+    el.setAttribute("x", (LETTER_R * Math.sin(r)).toFixed(1));
+    el.setAttribute("y", (-LETTER_R * Math.cos(r)).toFixed(1));
+  }
+}
+
+placeLetters(0);
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (S.smooth === null || S.qibla === null) return;
+
+  if (dirEl.hidden) { dirEl.hidden = false; needle.setAttribute("visibility", "visible"); }
+
+  const U = S.smooth;
+  const heading = norm360(U);
+  const diff = angleDiff(S.qibla, heading);   // + → sağa dön
+  const abs = Math.abs(diff);
+  const needleAngle = S.qibla - U;
+
+  dial.setAttribute("transform", `rotate(${(-U).toFixed(2)})`);
+  placeLetters(U);
+  needle.setAttribute("transform", `rotate(${needleAngle.toFixed(2)})`);
+  bcounter.setAttribute("transform", `rotate(${(-needleAngle).toFixed(2)})`); // Kâbe hep dik
+
+  $("heading").textContent = heading.toFixed(1) + "°";
+
+  // Histerezisli hizalanma
+  const was = S.aligned;
+  S.aligned = was ? abs <= CFG.ALIGN_EXIT : abs <= CFG.ALIGN_ENTER;
+
+  if (S.aligned) {
+    if (!was) {
+      S.alignedSince = now;
+      S.buzzedThisEntry = false;
+      S.popPhase0 = now;
+    }
+    if (!S.buzzedThisEntry && now - S.alignedSince >= CFG.DWELL_MS) {
+      S.buzzedThisEntry = true;
+      alertUser();
+    }
+    setState("ok");
+    setDirUI("ok", ICON_OK, "Kıble yönündesiniz");
+    dirDeg.textContent = "";
+  } else {
+    setState("bad");
+    const right = diff > 0;
+    setDirUI(right ? "r" : "l", right ? ICON_R : ICON_L, right ? "Sağa dön" : "Sola dön");
+    dirDeg.textContent = abs.toFixed(0) + "°";
+  }
+
+  // Halka: yönündeyken yavaşça, sürekli ileri-geri (büyüyüp küçülür).
+  // popLevel ile animasyon yumuşakça başlar ve biter.
+  S.popLevel += ((S.aligned ? 1 : 0) - S.popLevel) * 0.06;
+  const ph = (now - S.popPhase0) / CFG.POP_PERIOD * Math.PI * 2;
+  const sc = 1 + CFG.POP_AMOUNT * S.popLevel * Math.sin(ph);
+  binner.setAttribute("transform", `scale(${sc.toFixed(4)})`);
+}
+
+/* =====================================================================
+ *  SENSÖR OLAYLARI
+ * ===================================================================== */
+function onAbsolute(e) {
+  if (e.alpha === null || e.alpha === undefined) return;
+  S.gotAbsolute = true;
+  const h = headingFromEvent({ absolute: true, alpha: e.alpha, beta: e.beta, gamma: e.gamma });
+  if (h !== null) feed(h);
+}
+
+function onOrientation(e) {
+  if (typeof e.webkitCompassHeading === "number") { feed(headingFromEvent(e)); return; }
+  if (S.gotAbsolute) return;                      // çift işlemeyi engelle
+  if (e.absolute === true) {
+    const h = headingFromEvent(e);
+    if (h !== null) feed(h);
+  } else if (e.alpha !== null && e.alpha !== undefined) {
+    S.relativeOnly = true;
+  }
+}
+
+let listening = false;
+function startListening() {
+  if (listening) return;
+  listening = true;
+  window.addEventListener("deviceorientationabsolute", onAbsolute, true);
+  window.addEventListener("deviceorientation", onOrientation, true);
+}
+function stopListening() {
+  listening = false;
+  window.removeEventListener("deviceorientationabsolute", onAbsolute, true);
+  window.removeEventListener("deviceorientation", onOrientation, true);
+}
+
+/* =====================================================================
+ *  İZİN + KONUM
+ * ===================================================================== */
+async function requestSensorPermission() {
+  if (!("DeviceOrientationEvent" in window)) {
+    throw new Error("Bu tarayıcı yön sensörünü desteklemiyor.");
+  }
+  if (typeof DeviceOrientationEvent.requestPermission === "function") {
+    const r = await DeviceOrientationEvent.requestPermission();
+    if (r !== "granted") throw new Error("Hareket sensörü izni verilmedi. Safari ayarlarından izin verin.");
+  }
+}
+
+const geoOnce = opts => new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, opts));
+
+async function getLocation() {
+  if (!navigator.geolocation) throw new Error("Konum servisi desteklenmiyor.");
+  try {
+    return await geoOnce({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  } catch (e1) {
+    if (e1.code === 1) throw new Error("Konum izni reddedildi. Tarayıcı ayarlarından izin verin.");
+    try {
+      return await geoOnce({ enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
+    } catch (_) {
+      throw new Error("Konum alınamadı. Konum servisini açıp tekrar deneyin.");
+    }
+  }
+}
+
+function applyLocation(lat, lon) {
+  S.qibla = calculateQibla(lat, lon);
+  $("qibla").textContent = S.qibla.toFixed(1) + "°";
+}
+
+async function keepAwake() {
+  try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch (_) {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && S.started) keepAwake();
+});
+
+/* =====================================================================
+ *  BAŞLAT
+ * ===================================================================== */
+const startBtn = $("startBtn"), statusEl = $("status");
+function setStatus(msg, err) { statusEl.textContent = msg; statusEl.classList.toggle("err", !!err); }
+
+function vibrationHint() {
+  if (!("vibrate" in navigator)) return "Bu tarayıcı titreşimi desteklemiyor (iPhone'da yoktur).";
+  if (/Firefox/i.test(navigator.userAgent)) return "Firefox web titreşimini kapatmış durumda. Chrome ile açın.";
+  return "Kıbleyi bulunca telefon titreyecek.";
+}
+
+async function startCompass() {
+  if (S.started) return;
+  startBtn.disabled = true;
+  setStatus("İzinler ve konum bekleniyor…");
+
+  // Bu dokunuş tarayıcıya titreşim/ses izni verir. Hissedilir bir test titreşimi:
+  vibrateNow(60);
+
+  try {
+    await requestSensorPermission();
+    startListening();
+
+    const pos = await getLocation();
+    applyLocation(pos.coords.latitude, pos.coords.longitude);
+
+    S.started = true;
+    keepAwake();
+
+    startBtn.hidden = true;                  // başlatınca düğme kaybolur
+    setStatus("Sensör bekleniyor… telefonu hafifçe hareket ettirin.");
+
+    setTimeout(() => {
+      if (S.smooth === null) {
+        setStatus(S.relativeOnly
+          ? "Bu cihaz mutlak yön (manyetik) sensörü vermiyor. Chrome veya Safari ile deneyin."
+          : "Sensör verisi alınamadı. Tarayıcı/cihaz desteğini ve izinleri kontrol edin.", true);
+        S.started = false;
+        stopListening();
+        startBtn.hidden = false;
+        startBtn.disabled = false;
+        startBtn.textContent = "Tekrar Dene";
+      }
+    }, 5000);
+
+    const t = setInterval(() => {
+      if (S.smooth !== null) {
+        setStatus(vibrationHint());
+        clearInterval(t);
+      }
+    }, 300);
+
+  } catch (err) {
+    setStatus(err.message || "Başlatılamadı.", true);
+    startBtn.disabled = false;
+    startBtn.textContent = "Tekrar Dene";
+    stopListening();
+  }
+}
+startBtn.addEventListener("click", () => { if (!S.started) startCompass(); });
+
+// ?demo=1 → sensör olmadan masaüstünde test
+if (new URLSearchParams(location.search).has("demo")) {
+  $("demoBox").style.display = "block";
+  applyLocation(40.9956, 29.1494);
+  S.started = true;
+  startBtn.hidden = true;
+  const r = $("demoRange");
+  r.addEventListener("input", () => feed(parseFloat(r.value)));
+  feed(parseFloat(r.value));
+  window.__feed = feed;
+}
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
