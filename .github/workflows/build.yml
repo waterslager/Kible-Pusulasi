@@ -1,1 +1,52 @@
+name: APK olustur
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Paketleri kur
+        run: npm install
+
+      - name: Web klasorunu hazirla
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+
+      - name: Android projesini olustur
+        run: npx cap add android
+
+      - name: Izinleri ekle (titresim + konum)
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <application#' "$MANIFEST"
+          grep -n "uses-permission" "$MANIFEST"
+
+      - name: Web dosyalarini aktar
+        run: npx cap sync android
+
+      - name: APK derle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kible-pusulasi-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
