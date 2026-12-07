@@ -353,16 +353,31 @@ function hapticError(e) {
   setStatus("Titreşim hatası: " + ((e && (e.message || e.errorMessage)) || e), true);
 }
 
-function nativeVibrate(ms) {
+function nativeCall(plugin, method, opts) {
+  const C = window.Capacitor;
+  if (typeof C.nativePromise === "function") return C.nativePromise(plugin, method, opts);
+  const P = (C.Plugins && C.Plugins[plugin]) || C.registerPlugin(plugin);
+  return P[method](opts);
+}
+
+// Yedek: Capacitor Haptics eklentisi
+function fallbackHaptics(ms) {
   const C = window.Capacitor;
   let p;
   try {
     const H = (C.Plugins && C.Plugins.Haptics) || (typeof C.registerPlugin === "function" ? C.registerPlugin("Haptics") : null);
-    if (H && typeof H.vibrate === "function") p = H.vibrate({ duration: ms });
-    else if (typeof C.nativePromise === "function") p = C.nativePromise("Haptics", "vibrate", { duration: ms });
-    else throw new Error("Haptics eklentisi bulunamadı");
-  } catch (e) { hapticError(e); return false; }
+    if (!H || typeof H.vibrate !== "function") throw new Error("Haptics eklentisi bulunamadı");
+    p = H.vibrate({ duration: ms });
+  } catch (e) { hapticError(e); return; }
   if (p && typeof p.catch === "function") p.catch(hapticError);
+}
+
+// Önce "alarm" kullanımlı özel titreşim eklentisi (Sessiz/DND/dokunma ayarlarından etkilenmez),
+// bulunamazsa Haptics.
+function nativeVibrate(ms) {
+  try {
+    nativeCall("KibleVibrate", "vibrate", { duration: ms }).catch(() => fallbackHaptics(ms));
+  } catch (_) { fallbackHaptics(ms); }
   return true;
 }
 
