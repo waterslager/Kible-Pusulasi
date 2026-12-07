@@ -34,13 +34,13 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 20px;
+  padding: 16px;
 }
 
 .container { width: 100%; max-width: 420px; text-align: center; }
 
-h1 { font-size: 31px; margin: 0 0 6px; font-weight: 700; letter-spacing: .2px; }
-.subtitle { color: #a8c2b3; font-size: 17px; margin-bottom: 22px; }
+h1 { font-size: clamp(22px, 7.4vw, 31px); line-height: 1.15; margin: 0 0 6px; font-weight: 700; letter-spacing: .2px; }
+.subtitle { color: #a8c2b3; font-size: clamp(14px, 4.4vw, 17px); margin-bottom: 18px; }
 
 /* ---------- Pusula ---------- */
 .compass {
@@ -65,24 +65,24 @@ h1 { font-size: 31px; margin: 0 0 6px; font-weight: 700; letter-spacing: .2px; }
 /* ---------- Yönlendirme rozeti ---------- */
 .dir[hidden] { display: none; }
 .dir {
-  margin-top: 4px;
-  display: inline-flex; align-items: center; gap: 12px;
-  min-width: 250px; justify-content: center;
-  padding: 7px 22px 7px 8px;
+  margin: 4px auto 0;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; max-width: 340px;
+  padding: 6px 16px 6px 6px;
   border: 1.6px solid var(--c); border-radius: 999px;
   background: color-mix(in srgb, var(--c) 10%, transparent);
   transition: border-color .2s, background .2s;
 }
 .dir .chip {
-  width: 62px; height: 38px; border-radius: 999px; flex: none;
+  width: 56px; height: 36px; border-radius: 999px; flex: none;
   border: 1.6px solid var(--c);
   background: color-mix(in srgb, var(--c) 24%, transparent);
   display: flex; align-items: center; justify-content: center;
   color: var(--c-text);
   transition: border-color .2s, background .2s;
 }
-.dir .txt { font-size: 25px; font-weight: 700; color: #eef5f0; white-space: nowrap; }
-.dir .deg { font-size: 25px; font-weight: 700; color: var(--c-text); min-width: 2.2ch; text-align: left; }
+.dir .txt { font-size: clamp(17px, 5.4vw, 24px); line-height: 1.1; font-weight: 700; color: #eef5f0; min-width: 0; text-align: center; }
+.dir .deg { font-size: clamp(17px, 5.4vw, 24px); font-weight: 700; color: var(--c-text); flex: none; }
 #app.ok .dir .txt { color: var(--good); }
 #app.ok .dir .deg { display: none; }
 
@@ -109,7 +109,7 @@ button.start[hidden] { display: none; }
 /* ---------- Bilgi ---------- */
 .info {
   background: #ffffff12; border: 1px solid #ffffff20; border-radius: 15px;
-  padding: 14px 16px; margin-top: 18px; line-height: 1.85; font-size: 17px;
+  padding: 12px 14px; margin-top: 16px; line-height: 1.8; font-size: clamp(15px, 4.6vw, 17px);
 }
 
 .opts { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px; font-size: 16px; color: #b5c9bc; }
@@ -265,6 +265,7 @@ const S = {
   lastBuzz: 0,
   popLevel: 0,           // 0..1 — vurgunun yumuşak açılıp kapanması
   popPhase0: 0,
+  hapticError: false,
   lastDir: ""
 };
 
@@ -340,25 +341,40 @@ function feed(raw) {
 /* =====================================================================
  *  UYARI: TİTREŞİM
  * ===================================================================== */
-// Capacitor/Cordova uygulamasında yerel titreşim (Haptics) kullanılır,
-// yoksa tarayıcının navigator.vibrate'i denenir.
-function nativeHaptics() {
+// Capacitor uygulamasında yerel titreşim (Haptics), değilse tarayıcının navigator.vibrate'i.
+function isNativeApp() {
   const C = window.Capacitor;
-  return (C && C.Plugins && C.Plugins.Haptics) ? C.Plugins.Haptics : null;
+  try { return !!(C && (C.isNativePlatform ? C.isNativePlatform() : C.getPlatform && C.getPlatform() !== "web")); }
+  catch (_) { return false; }
+}
+
+function hapticError(e) {
+  S.hapticError = true;
+  setStatus("Titreşim hatası: " + ((e && (e.message || e.errorMessage)) || e), true);
+}
+
+function nativeVibrate(ms) {
+  const C = window.Capacitor;
+  let p;
+  try {
+    const H = (C.Plugins && C.Plugins.Haptics) || (typeof C.registerPlugin === "function" ? C.registerPlugin("Haptics") : null);
+    if (H && typeof H.vibrate === "function") p = H.vibrate({ duration: ms });
+    else if (typeof C.nativePromise === "function") p = C.nativePromise("Haptics", "vibrate", { duration: ms });
+    else throw new Error("Haptics eklentisi bulunamadı");
+  } catch (e) { hapticError(e); return false; }
+  if (p && typeof p.catch === "function") p.catch(hapticError);
+  return true;
 }
 
 function vibrateNow(pattern) {
-  const H = nativeHaptics();
-  if (H) {
-    try {
-      const p = Array.isArray(pattern) ? pattern : [pattern];
-      let t = 0;
-      p.forEach((ms, i) => {
-        if (i % 2 === 0) setTimeout(() => { try { H.vibrate({ duration: ms }); } catch (_) {} }, t);
-        t += ms;
-      });
-      return true;
-    } catch (_) {}
+  if (isNativeApp()) {
+    const p = Array.isArray(pattern) ? pattern : [pattern];
+    let t = 0, ok = true;
+    p.forEach((ms, i) => {
+      if (i % 2 === 0) setTimeout(() => nativeVibrate(ms), t);
+      t += ms;
+    });
+    return ok;
   }
   if (!("vibrate" in navigator)) return false;
   try { return navigator.vibrate(pattern) === true; } catch (_) { return false; }
@@ -541,6 +557,7 @@ const startBtn = $("startBtn"), statusEl = $("status");
 function setStatus(msg, err) { statusEl.textContent = msg; statusEl.classList.toggle("err", !!err); }
 
 function vibrationHint() {
+  if (isNativeApp()) return "Kıbleyi bulunca telefon titreyecek (yerel titreşim).";
   if (!("vibrate" in navigator)) return "Bu tarayıcı titreşimi desteklemiyor (iPhone'da yoktur).";
   if (/Firefox/i.test(navigator.userAgent)) return "Firefox web titreşimini kapatmış durumda. Chrome ile açın.";
   return "Kıbleyi bulunca telefon titreyecek.";
@@ -552,7 +569,7 @@ async function startCompass() {
   setStatus("İzinler ve konum bekleniyor…");
 
   // Bu dokunuş tarayıcıya titreşim/ses izni verir. Hissedilir bir test titreşimi:
-  vibrateNow(60);
+  vibrateNow(150);   // dokunuşta hissedilir bir titreşim
 
   try {
     await requestSensorPermission();
@@ -582,7 +599,7 @@ async function startCompass() {
 
     const t = setInterval(() => {
       if (S.smooth !== null) {
-        setStatus(vibrationHint());
+        if (!S.hapticError) setStatus(vibrationHint());
         clearInterval(t);
       }
     }, 300);
