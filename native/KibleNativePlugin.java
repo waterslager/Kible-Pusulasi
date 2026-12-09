@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.hardware.GeomagneticField;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -22,12 +26,19 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * Kıble Pusulası yerel eklentisi.
  *  - vibrate({duration})                : "alarm" kullanımlı titreşim (sessiz/DND ayarlarından etkilenmez)
  *  - declination({lat, lon, alt})       : manyetik sapma (derece, doğu +) — GeomagneticField / WMM
+ *  - startAccuracy() / stopAccuracy()   : manyetik sensör kalibrasyon doğruluğu → "accuracy" olayı {level 0-3}
  *  - setupWindow(Activity)  [static]    : durum/gezinme çubuğu rengi, açık ikonlar, ekranı açık tut
  */
 @CapacitorPlugin(name = "KibleNative")
 public class KibleNativePlugin extends Plugin {
 
     private static final int APP_BG = 0xFF101C18;   // index.html ile aynı gövde rengi
+
+    // Sensör doğruluğu: 0 güvenilmez, 1 düşük, 2 orta, 3 yüksek (SensorManager.SENSOR_STATUS_*)
+    private SensorManager sensorManager;
+    private SensorEventListener accuracyListener;
+    private boolean accuracyWanted = false;
+    private int lastAccuracy = -1;
 
     @SuppressWarnings("deprecation")
     @PluginMethod
@@ -83,6 +94,69 @@ public class KibleNativePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Sapma hesaplanamadi: " + e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void startAccuracy(PluginCall call) {
+        accuracyWanted = true;
+        if (!registerAccuracy()) {
+            call.reject("Manyetik sensor bulunamadi");
+            return;
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopAccuracy(PluginCall call) {
+        accuracyWanted = false;
+        unregisterAccuracy();
+        call.resolve();
+    }
+
+    private boolean registerAccuracy() {
+        if (accuracyListener != null) return true;
+        sensorManager = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        Sensor mag = (sensorManager == null) ? null : sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+        if (mag == null) return false;
+        lastAccuracy = -1;
+        accuracyListener = new SensorEventListener() {
+            @Override public void onSensorChanged(SensorEvent event) { reportAccuracy(event.accuracy); }
+            @Override public void onAccuracyChanged(Sensor sensor, int accuracy) { reportAccuracy(accuracy); }
+        };
+        return sensorManager.registerListener(accuracyListener, mag, SensorManager.SENSOR_DELAY_NORMAL);
+    }
+
+    private void unregisterAccuracy() {
+        if (sensorManager != null && accuracyListener != null) {
+            sensorManager.unregisterListener(accuracyListener);
+        }
+        accuracyListener = null;
+    }
+
+    private void reportAccuracy(int level) {
+        if (level == lastAccuracy) return;
+        lastAccuracy = level;
+        JSObject o = new JSObject();
+        o.put("level", level);
+        notifyListeners("accuracy", o);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        unregisterAccuracy();               // arka planda pil harcama
+        super.handleOnPause();
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        if (accuracyWanted) registerAccuracy();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        unregisterAccuracy();
+        super.handleOnDestroy();
     }
 
     @SuppressWarnings("deprecation")
