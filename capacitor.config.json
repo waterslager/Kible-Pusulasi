@@ -1,5 +1,11 @@
 {
   "appId": "com.kible.pusulasi",
-  "appName": "Kible Pusulasi",
-  "webDir": "www"
+  "appName": "Kıble Pusulası",
+  "webDir": "www",
+  "backgroundColor": "#101c18",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
 }

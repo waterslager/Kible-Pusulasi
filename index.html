@@ -2,13 +2,13 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#101c18">
 <title>Kıble Pusulası</title>
 
 <style>
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { background: #101c18; }
+html { background: #101c18; }   /* durum çubuğu / gezinme çubuğu / açılış ekranıyla aynı renk */
 
 :root {
   --good: #35e58b;
@@ -29,18 +29,19 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: "Times New Roman", Times, "Liberation Serif", serif;
-  background: radial-gradient(circle at top, #203c30, #101c18 70%);
+  /* Üst ve alt kenar tam #101c18: sistem çubuklarıyla dikişsiz birleşir */
+  background: radial-gradient(ellipse 110% 40% at 50% 42%, #1c3529, #101c18);
+  background-color: #101c18;
   color: #fff;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 16px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
 }
 
 .container { width: 100%; max-width: 420px; text-align: center; }
 
-h1 { font-size: clamp(22px, 7.4vw, 31px); line-height: 1.15; margin: 0 0 6px; font-weight: 700; letter-spacing: .2px; }
-.subtitle { color: #a8c2b3; font-size: clamp(14px, 4.4vw, 17px); margin-bottom: 18px; }
+h1 { font-size: clamp(22px, 7.4vw, 31px); line-height: 1.15; margin: 0 0 18px; font-weight: 700; letter-spacing: .2px; }
 
 /* ---------- Pusula ---------- */
 .compass {
@@ -108,21 +109,25 @@ button.start[hidden] { display: none; }
 
 /* ---------- Bilgi ---------- */
 .info {
-  background: #ffffff12; border: 1px solid #ffffff20; border-radius: 15px;
+  background: color-mix(in srgb, var(--good) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--good) 38%, transparent);
+  border-radius: 15px;
   padding: 12px 14px; margin-top: 16px; line-height: 1.8; font-size: clamp(15px, 4.6vw, 17px);
 }
 
 .opts { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px; font-size: 16px; color: #b5c9bc; }
 .opts label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
 .opts input { width: 18px; height: 18px; accent-color: #35e58b; }
-.opts button {
-  font: inherit; font-size: 15px; color: #b5c9bc; background: transparent;
-  border: 1px solid #ffffff30; border-radius: 999px; padding: 4px 14px; cursor: pointer;
-}
 
-.status { color: #b5c9bc; font-size: 15px; margin-top: 14px; min-height: 20px; }
+.status { color: #b5c9bc; font-size: 15px; margin-top: 14px; }
+.status:empty { display: none; }
 .status.err { color: #ff8f82; }
-.note { font-size: 13px; color: #82998b; margin-top: 20px; line-height: 1.45; }
+.note { font-size: 11px; color: #7b9286; margin-top: 18px; line-height: 1.4; }
+.note .tip { display: block; margin-top: 5px; color: #93ab9e; }
+
+/* Telefon yönü rakamı: kıble sınırları içinde yeşil, dışında kırmızı */
+#app.ok  #heading { color: var(--good); }
+#app.bad #heading { color: var(--bad-text); }
 
 #demoBox { display: none; margin-top: 14px; padding: 10px; background: #ffffff14; border-radius: 12px; font-size: 14px; }
 #demoBox input { width: 100%; }
@@ -133,7 +138,6 @@ button.start[hidden] { display: none; }
 <main class="container idle" id="app">
 
   <h1>🕋 Kıble Pusulası</h1>
-  <div class="subtitle">Kâbe yönünü hassas şekilde bulun</div>
 
   <div class="compass">
     <svg viewBox="-165 -165 330 330" aria-label="Kıble pusulası">
@@ -163,8 +167,10 @@ button.start[hidden] { display: none; }
           <g id="bcounter">
             <g id="binner">
               <circle class="bring" r="20"/>
-              <!-- Kâbe: simge tam ortada (x -13..13, y -12..12) -->
-              <g>
+              <!-- 🕋 (U+1F54B) cihazın emoji fontundan çizilir, kırpılıp tam ortalanır (aşağıdaki buildKaaba).
+                   Emoji çizilemezse bu vektör Kâbe yedek olarak görünür. -->
+              <image id="kaabaImg" visibility="hidden" preserveAspectRatio="xMidYMid meet"/>
+              <g id="kaabaFallback">
                 <polygon points="-13,-8 -4,-12 13,-12 4,-8" fill="#868a96"/>
                 <polygon points="-13,-8 4,-8 4,12 -13,12" fill="#5a5d68"/>
                 <polygon points="4,-8 13,-12 13,8 4,12" fill="#3b3d47"/>
@@ -192,6 +198,7 @@ button.start[hidden] { display: none; }
   <div class="info">
     <div>Telefon yönü: <strong id="heading">--°</strong></div>
     <div>Kıble açısı: <strong id="qibla">--°</strong></div>
+    <div>Kâbe'ye uzaklık: <strong id="dist">-- km</strong></div>
   </div>
 
   <div class="opts">
@@ -206,8 +213,8 @@ button.start[hidden] { display: none; }
   </div>
 
   <div class="note">
-    En iyi sonuç için telefonu yatay ve düz tutun. Metal eşyalardan ve
-    manyetik alanlardan uzak durun.
+    En iyi sonuç için telefonu yatay ve düz tutun. Metal eşyalardan ve manyetik alanlardan uzak durun.
+    <span class="tip">İpucu: Telefonu havada 8 çizerek kalibre edin.</span>
   </div>
 
 </main>
@@ -249,6 +256,12 @@ function calculateQibla(lat, lon) {
   return norm360(toDeg(Math.atan2(y, x)));
 }
 
+function distanceKm(lat, lon) {
+  const p1 = toRad(lat), p2 = toRad(KAABA.lat), dp = p2 - p1, dl = toRad(KAABA.lon - lon);
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 /* =====================================================================
  *  DURUM
  * ===================================================================== */
@@ -265,8 +278,9 @@ const S = {
   lastBuzz: 0,
   popLevel: 0,           // 0..1 — vurgunun yumuşak açılıp kapanması
   popPhase0: 0,
-  hapticError: false,
-  lastDir: ""
+  lastDir: "",
+  decl: 0,               // ° — manyetik sapma (gerçek kuzey = manyetik kuzey + decl)
+  warn: false            // kalıcı uyarı gösteriliyorsa durum metni silinmez
 };
 
 /* =====================================================================
@@ -332,7 +346,7 @@ function headingFromEvent(e) {
  *  DÜŞÜK GEÇİREN FİLTRE (uyarlamalı, dairesel)
  * ===================================================================== */
 function feed(raw) {
-  if (S.smooth === null) { S.smooth = raw; return; }
+  if (S.smooth === null) { S.smooth = raw; onFirstReading(); return; }
   const d = angleDiff(raw, S.smooth);
   const k = Math.min(1, Math.abs(d) / CFG.SMOOTH_RANGE);
   S.smooth += (CFG.SMOOTH_MIN + (CFG.SMOOTH_MAX - CFG.SMOOTH_MIN) * k) * d;
@@ -348,11 +362,6 @@ function isNativeApp() {
   catch (_) { return false; }
 }
 
-function hapticError(e) {
-  S.hapticError = true;
-  setStatus("Titreşim hatası: " + ((e && (e.message || e.errorMessage)) || e), true);
-}
-
 function nativeCall(plugin, method, opts) {
   const C = window.Capacitor;
   if (typeof C.nativePromise === "function") return C.nativePromise(plugin, method, opts);
@@ -360,46 +369,44 @@ function nativeCall(plugin, method, opts) {
   return P[method](opts);
 }
 
-// Yedek: Capacitor Haptics eklentisi
-function fallbackHaptics(ms) {
-  const C = window.Capacitor;
-  let p;
-  try {
-    const H = (C.Plugins && C.Plugins.Haptics) || (typeof C.registerPlugin === "function" ? C.registerPlugin("Haptics") : null);
-    if (!H || typeof H.vibrate !== "function") throw new Error("Haptics eklentisi bulunamadı");
-    p = H.vibrate({ duration: ms });
-  } catch (e) { hapticError(e); return; }
-  if (p && typeof p.catch === "function") p.catch(hapticError);
+function webVibrate(pattern) {
+  if (!("vibrate" in navigator)) return false;
+  try { return navigator.vibrate(pattern) === true; } catch (_) { return false; }
 }
 
-// Önce "alarm" kullanımlı özel titreşim eklentisi (Sessiz/DND/dokunma ayarlarından etkilenmez),
-// bulunamazsa Haptics.
+// Önce "alarm" kullanımlı özel titreşim eklentisi (Sessiz/DND/dokunma ayarlarından etkilenmez);
+// eklenti yoksa ya da hata verirse tarayıcı titreşimine (navigator.vibrate) düşer.
 function nativeVibrate(ms) {
   try {
-    nativeCall("KibleVibrate", "vibrate", { duration: ms }).catch(() => fallbackHaptics(ms));
-  } catch (_) { fallbackHaptics(ms); }
-  return true;
+    nativeCall("KibleNative", "vibrate", { duration: ms }).catch(() => webVibrate(ms));
+  } catch (_) { webVibrate(ms); }
 }
 
 function vibrateNow(pattern) {
   if (isNativeApp()) {
     const p = Array.isArray(pattern) ? pattern : [pattern];
-    let t = 0, ok = true;
+    let t = 0;
     p.forEach((ms, i) => {
       if (i % 2 === 0) setTimeout(() => nativeVibrate(ms), t);
       t += ms;
     });
-    return ok;
+    return true;
   }
-  if (!("vibrate" in navigator)) return false;
-  try { return navigator.vibrate(pattern) === true; } catch (_) { return false; }
+  return webVibrate(pattern);
 }
+
+const vibToggle = $("vibToggle");
+const vibOn = () => vibToggle.checked;
+try { if (localStorage.getItem("kible.vib") === "0") vibToggle.checked = false; } catch (_) {}
+vibToggle.addEventListener("change", () => {
+  try { localStorage.setItem("kible.vib", vibOn() ? "1" : "0"); } catch (_) {}
+});
 
 function alertUser() {
   const now = performance.now();
   if (now - S.lastBuzz < CFG.BUZZ_COOLDOWN) return;
   S.lastBuzz = now;
-  if ($("vibToggle").checked) vibrateNow(CFG.BUZZ_PATTERN);
+  if (vibOn()) vibrateNow(CFG.BUZZ_PATTERN);
 }
 
 /* =====================================================================
@@ -407,7 +414,8 @@ function alertUser() {
  * ===================================================================== */
 const app = $("app"), needle = $("needle"), dial = $("dial"),
       bcounter = $("bcounter"), binner = $("binner"),
-      dirEl = $("dir"), dirTxt = $("dirTxt"), dirDeg = $("dirDeg"), chip = $("chip");
+      dirEl = $("dir"), dirTxt = $("dirTxt"), dirDeg = $("dirDeg"), chip = $("chip"),
+      headingEl = $("heading");
 
 const ICON_L = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>`;
 const ICON_R = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>`;
@@ -445,7 +453,7 @@ function frame(now) {
 
   if (dirEl.hidden) { dirEl.hidden = false; needle.setAttribute("visibility", "visible"); }
 
-  const U = S.smooth;
+  const U = S.smooth + S.decl;               // gerçek kuzeye göre yön (manyetik sapma eklenmiş)
   const heading = norm360(U);
   const diff = angleDiff(S.qibla, heading);   // + → sağa dön
   const abs = Math.abs(diff);
@@ -456,7 +464,7 @@ function frame(now) {
   needle.setAttribute("transform", `rotate(${needleAngle.toFixed(2)})`);
   bcounter.setAttribute("transform", `rotate(${(-needleAngle).toFixed(2)})`); // Kâbe hep dik
 
-  $("heading").textContent = heading.toFixed(1) + "°";
+  headingEl.textContent = heading.toFixed(1) + "°";
 
   // Histerezisli hizalanma
   const was = S.aligned;
@@ -556,6 +564,24 @@ async function getLocation() {
 function applyLocation(lat, lon) {
   S.qibla = calculateQibla(lat, lon);
   $("qibla").textContent = S.qibla.toFixed(1) + "°";
+  $("dist").textContent = Math.round(distanceKm(lat, lon)).toLocaleString("tr-TR") + " km";
+}
+
+// Sensör MANYETİK kuzeyi verir, kıble açısı GERÇEK kuzeye göredir (Türkiye'de fark ≈ 5–6°).
+// Android uygulamasında GeomagneticField (WMM) ile sapma hesaplanır ve yöne eklenir.
+async function loadDeclination(pos) {
+  S.decl = 0;
+  if (!isNativeApp()) return;
+  try {
+    const c = pos.coords;
+    const r = await nativeCall("KibleNative", "declination",
+      { lat: c.latitude, lon: c.longitude, alt: c.altitude || 0 });
+    if (r && Number.isFinite(r.declination)) { S.decl = r.declination; return; }
+    throw new Error("geçersiz yanıt");
+  } catch (_) {
+    S.warn = true;
+    setStatus("Manyetik sapma alınamadı; yön birkaç derece kayık olabilir.", true);
+  }
 }
 
 async function keepAwake() {
@@ -571,20 +597,36 @@ document.addEventListener("visibilitychange", () => {
 const startBtn = $("startBtn"), statusEl = $("status");
 function setStatus(msg, err) { statusEl.textContent = msg; statusEl.classList.toggle("err", !!err); }
 
-function vibrationHint() {
-  if (isNativeApp()) return "Kıbleyi bulunca telefon titreyecek (yerel titreşim).";
-  if (!("vibrate" in navigator)) return "Bu tarayıcı titreşimi desteklemiyor (iPhone'da yoktur).";
-  if (/Firefox/i.test(navigator.userAgent)) return "Firefox web titreşimini kapatmış durumda. Chrome ile açın.";
-  return "Kıbleyi bulunca telefon titreyecek.";
+let sensorTimer = null;
+
+function onFirstReading() {
+  clearTimeout(sensorTimer);
+  sensorTimer = null;
+  if (!S.warn) setStatus("");
+}
+
+function onSensorTimeout() {
+  sensorTimer = null;
+  if (S.smooth !== null) return;
+  setStatus(S.relativeOnly
+    ? "Bu cihaz mutlak yön (manyetik) sensörü vermiyor. Chrome veya Safari ile deneyin."
+    : "Sensör verisi alınamadı. Tarayıcı/cihaz desteğini ve izinleri kontrol edin.", true);
+  S.started = false;
+  stopListening();
+  startBtn.hidden = false;
+  startBtn.disabled = false;
+  startBtn.textContent = "Tekrar Dene";
 }
 
 async function startCompass() {
   if (S.started) return;
   startBtn.disabled = true;
+  S.warn = false;
+  clearTimeout(sensorTimer);
   setStatus("İzinler ve konum bekleniyor…");
 
-  // Bu dokunuş tarayıcıya titreşim/ses izni verir. Hissedilir bir test titreşimi:
-  vibrateNow(40);    // başlatırken kısa bir "tık"
+  // Bu dokunuş tarayıcıya titreşim izni verir; yalnızca Titreşim açıksa kısa bir "tık" çalar.
+  if (vibOn()) vibrateNow(40);
 
   try {
     await requestSensorPermission();
@@ -592,33 +634,16 @@ async function startCompass() {
 
     const pos = await getLocation();
     applyLocation(pos.coords.latitude, pos.coords.longitude);
+    await loadDeclination(pos);
 
     S.started = true;
     keepAwake();
 
     startBtn.hidden = true;                  // başlatınca düğme kaybolur
-    setStatus("Sensör bekleniyor… telefonu hafifçe hareket ettirin.");
-
-    setTimeout(() => {
-      if (S.smooth === null) {
-        setStatus(S.relativeOnly
-          ? "Bu cihaz mutlak yön (manyetik) sensörü vermiyor. Chrome veya Safari ile deneyin."
-          : "Sensör verisi alınamadı. Tarayıcı/cihaz desteğini ve izinleri kontrol edin.", true);
-        S.started = false;
-        stopListening();
-        startBtn.hidden = false;
-        startBtn.disabled = false;
-        startBtn.textContent = "Tekrar Dene";
-      }
-    }, 5000);
-
-    const t = setInterval(() => {
-      if (S.smooth !== null) {
-        if (!S.hapticError) setStatus(vibrationHint());
-        clearInterval(t);
-      }
-    }, 300);
-
+    if (S.smooth === null) {
+      if (!S.warn) setStatus("Sensör bekleniyor… telefonu hafifçe hareket ettirin.");
+      sensorTimer = setTimeout(onSensorTimeout, 5000);   // tek seferlik; ilk okumada iptal edilir
+    }
   } catch (err) {
     setStatus(err.message || "Başlatılamadı.", true);
     startBtn.disabled = false;
@@ -639,6 +664,50 @@ if (new URLSearchParams(location.search).has("demo")) {
   feed(parseFloat(r.value));
   window.__feed = feed;
 }
+
+/* =====================================================================
+ *  KÂBE SİMGESİ 🕋 (U+1F54B)
+ *  Cihazın emoji fontu canvas'a çizilir, görünen piksellerin sınır kutusuna kırpılır ve
+ *  rozetin tam ortasına yerleştirilir (font boşluklarından bağımsız, kusursuz ortalama).
+ *  Emoji fontu yoksa (renksiz/boş çıktı) vektör Kâbe yedeği kalır.
+ * ===================================================================== */
+(function buildKaaba() {
+  try {
+    const N = 240, cv = document.createElement("canvas");
+    cv.width = cv.height = N;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.font = '150px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji","Twemoji Mozilla",sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("\u{1F54B}", N / 2, N / 2);
+
+    const d = ctx.getImageData(0, 0, N, N).data;
+    let x0 = N, y0 = N, x1 = -1, y1 = -1, colored = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = (y * N + x) * 4;
+      if (d[i + 3] < 24) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (d[i] - d[i + 2] > 70) colored++;       // altın şerit → gerçek renkli emoji
+    }
+    if (x1 < 0 || colored < 20) return;           // emoji çizilemedi → yedek
+
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    const out = document.createElement("canvas");
+    out.width = w; out.height = h;
+    out.getContext("2d").drawImage(cv, x0, y0, w, h, 0, 0, w, h);
+
+    const k = 27 / Math.max(w, h);                // rozet içine sığacak boyut (halka r=20)
+    const img = $("kaabaImg");
+    img.setAttribute("href", out.toDataURL("image/png"));
+    img.setAttribute("width", (w * k).toFixed(2));
+    img.setAttribute("height", (h * k).toFixed(2));
+    img.setAttribute("x", (-w * k / 2).toFixed(2));
+    img.setAttribute("y", (-h * k / 2).toFixed(2));
+    img.setAttribute("visibility", "visible");
+    $("kaabaFallback").setAttribute("visibility", "hidden");
+  } catch (_) { /* yedek vektör Kâbe kalır */ }
+})();
 
 requestAnimationFrame(frame);
 </script>
