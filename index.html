@@ -53,8 +53,6 @@ h1 { font-size: clamp(22px, 7.4vw, 31px); line-height: 1.15; margin: 0 0 18px; f
 }
 .compass svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
-.tick   { stroke: #9db5a8; stroke-linecap: round; }
-.axis   { stroke: #9db5a8; stroke-width: 1; opacity: .16; }
 .letter { font-size: 21px; font-weight: 700; fill: #a8c2b3; text-anchor: middle; dominant-baseline: central; }
 .letter.n { fill: var(--c); font-size: 25px; transition: fill .2s; }
 
@@ -67,23 +65,24 @@ h1 { font-size: clamp(22px, 7.4vw, 31px); line-height: 1.15; margin: 0 0 18px; f
 .dir[hidden] { display: none; }
 .dir {
   margin: 4px auto 0;
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  width: 100%; max-width: 340px;
-  padding: 6px 16px 6px 6px;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  width: min(90%, 298px);
+  padding: 8px 14px 8px 8px;
   border: 1.6px solid var(--c); border-radius: 999px;
   background: color-mix(in srgb, var(--c) 10%, transparent);
-  transition: border-color .2s, background .2s;
+  transition: border-color .2s, background .2s, width .25s ease;
 }
 .dir .chip {
-  width: 56px; height: 36px; border-radius: 999px; flex: none;
+  width: 64px; height: 40px; border-radius: 999px; flex: none;
   border: 1.6px solid var(--c);
   background: color-mix(in srgb, var(--c) 24%, transparent);
   display: flex; align-items: center; justify-content: center;
   color: var(--c-text);
   transition: border-color .2s, background .2s;
 }
-.dir .txt { font-size: clamp(17px, 5.4vw, 24px); line-height: 1.1; font-weight: 700; color: #eef5f0; min-width: 0; text-align: center; }
-.dir .deg { font-size: clamp(17px, 5.4vw, 24px); font-weight: 700; color: var(--c-text); flex: none; }
+.dir .txt { font-size: clamp(19px, 5.6vw, 24px); line-height: 1.1; font-weight: 700; color: #eef5f0; min-width: 0; text-align: center; white-space: nowrap; }
+.dir .deg { font-size: clamp(19px, 5.6vw, 24px); font-weight: 700; color: var(--c-text); flex: none; }
+#app.ok .dir { width: min(100%, 340px); }   /* "Kıble yönündesiniz!" için aynı kalınlıkta uzar, tek satır */
 #app.ok .dir .txt { color: var(--good); }
 #app.ok .dir .deg { display: none; }
 
@@ -93,6 +92,10 @@ h1 { font-size: clamp(22px, 7.4vw, 31px); line-height: 1.15; margin: 0 0 18px; f
 .chip.r svg { animation: nudgeR 1.15s ease-in-out infinite; }
 @keyframes nudgeL { 0%,100% { transform: translateX(3px); } 50% { transform: translateX(-5px); } }
 @keyframes nudgeR { 0%,100% { transform: translateX(-3px); } 50% { transform: translateX(5px); } }
+
+/* ---------- Kalibrasyon uyarısı (yalnızca Android uygulaması, sensör doğruluğu düşükse) ---------- */
+.calib { margin: 10px auto 0; max-width: 340px; font-size: 14px; line-height: 1.35; color: #f0c96b; }
+.calib[hidden] { display: none; }
 
 /* ---------- Buton / aktif rozeti ---------- */
 button.start {
@@ -112,7 +115,7 @@ button.start[hidden] { display: none; }
   background: color-mix(in srgb, var(--good) 9%, transparent);
   border: 1px solid color-mix(in srgb, var(--good) 38%, transparent);
   border-radius: 15px;
-  padding: 12px 14px; margin-top: 16px; line-height: 1.8; font-size: clamp(15px, 4.6vw, 17px);
+  padding: 12px 14px; margin-top: 16px; line-height: 1.8; font-size: clamp(17px, 5.2vw, 20px);
 }
 
 .opts { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px; font-size: 16px; color: #b5c9bc; }
@@ -137,7 +140,7 @@ button.start[hidden] { display: none; }
 <body>
 <main class="container idle" id="app">
 
-  <h1>🕋 Kıble Pusulası</h1>
+  <h1>Kıble Pusulası</h1>
 
   <div class="compass">
     <svg viewBox="-165 -165 330 330" aria-label="Kıble pusulası">
@@ -150,10 +153,7 @@ button.start[hidden] { display: none; }
 
       <circle r="155" fill="url(#face)" stroke="#789184" stroke-width="5"/>
 
-      <!-- Pusula kartı: telefonla ters yönde döner (çizgiler + ölçek) -->
-      <g id="dial"></g>
-
-      <!-- Harfler: kartla birlikte konumlanır ama hep dik durur -->
+      <!-- Harfler: telefonla ters yönde döner (N hep gerçek kuzeyi gösterir) ama hep dik durur -->
       <text class="letter n" id="lN">N</text>
       <text class="letter" id="lE">E</text>
       <text class="letter" id="lS">S</text>
@@ -161,9 +161,9 @@ button.start[hidden] { display: none; }
 
       <!-- İbre + Kâbe rozeti -->
       <g id="needle" visibility="hidden">
-        <polygon class="nt" points="0,-74 11,0 0,-16 -11,0"/>
-        <polygon class="nb" points="0,16 11,0 0,74 -11,0"/>
-        <g transform="translate(0,-101)">
+        <polygon class="nt" points="0,-100 12,0 0,-20 -12,0"/>
+        <polygon class="nb" points="0,20 12,0 0,100 -12,0"/>
+        <g transform="translate(0,-123)">
           <g id="bcounter">
             <g id="binner">
               <circle class="bring" r="20"/>
@@ -193,12 +193,13 @@ button.start[hidden] { display: none; }
     <span class="deg" id="dirDeg"></span>
   </div>
 
+  <div class="calib" id="calib" role="status" hidden>⚠ Pusula kalibrasyonu düşük. Telefonu havada 8 çizerek kalibre edin.</div>
+
   <button class="start" id="startBtn">Pusulayı Başlat</button>
 
   <div class="info">
     <div>Telefon yönü: <strong id="heading">--°</strong></div>
     <div>Kıble açısı: <strong id="qibla">--°</strong></div>
-    <div>Kâbe'ye uzaklık: <strong id="dist">-- km</strong></div>
   </div>
 
   <div class="opts">
@@ -256,12 +257,6 @@ function calculateQibla(lat, lon) {
   return norm360(toDeg(Math.atan2(y, x)));
 }
 
-function distanceKm(lat, lon) {
-  const p1 = toRad(lat), p2 = toRad(KAABA.lat), dp = p2 - p1, dl = toRad(KAABA.lon - lon);
-  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
 /* =====================================================================
  *  DURUM
  * ===================================================================== */
@@ -283,24 +278,8 @@ const S = {
   warn: false            // kalıcı uyarı gösteriliyorsa durum metni silinmez
 };
 
-/* =====================================================================
- *  PUSULA KARTI (çizgiler)
- * ===================================================================== */
-(function buildDial() {
-  let h = `<line class="axis" x1="0" y1="-100" x2="0" y2="100"/><line class="axis" x1="-100" y1="0" x2="100" y2="0"/>`;
-  for (let a = 0; a < 360; a += 5) {
-    let len, w, op;
-    if (a % 90 === 0)      { len = 16; w = 2.6; op = 1; }
-    else if (a % 45 === 0) { len = 13; w = 2.0; op = .9; }
-    else if (a % 15 === 0) { len = 9;  w = 1.5; op = .7; }
-    else                   { len = 5;  w = 1.0; op = .4; }
-    h += `<line class="tick" stroke-width="${w}" opacity="${op}" x1="0" y1="-147" x2="0" y2="${-147 + len}" transform="rotate(${a})"/>`;
-  }
-  $("dial").innerHTML = h;
-})();
-
 const LETTERS = [[$("lN"), 0], [$("lE"), 90], [$("lS"), 180], [$("lW"), 270]];
-const LETTER_R = 120;
+const LETTER_R = 126;
 
 /* =====================================================================
  *  YÖN HESABI (eğim telafili)
@@ -369,6 +348,12 @@ function nativeCall(plugin, method, opts) {
   return P[method](opts);
 }
 
+let kiblePlugin = null;
+function getPlugin() {
+  if (!kiblePlugin) kiblePlugin = window.Capacitor.registerPlugin("KibleNative");
+  return kiblePlugin;
+}
+
 function webVibrate(pattern) {
   if (!("vibrate" in navigator)) return false;
   try { return navigator.vibrate(pattern) === true; } catch (_) { return false; }
@@ -412,7 +397,7 @@ function alertUser() {
 /* =====================================================================
  *  EKRAN
  * ===================================================================== */
-const app = $("app"), needle = $("needle"), dial = $("dial"),
+const app = $("app"), needle = $("needle"),
       bcounter = $("bcounter"), binner = $("binner"),
       dirEl = $("dir"), dirTxt = $("dirTxt"), dirDeg = $("dirDeg"), chip = $("chip"),
       headingEl = $("heading");
@@ -459,7 +444,6 @@ function frame(now) {
   const abs = Math.abs(diff);
   const needleAngle = S.qibla - U;
 
-  dial.setAttribute("transform", `rotate(${(-U).toFixed(2)})`);
   placeLetters(U);
   needle.setAttribute("transform", `rotate(${needleAngle.toFixed(2)})`);
   bcounter.setAttribute("transform", `rotate(${(-needleAngle).toFixed(2)})`); // Kâbe hep dik
@@ -481,7 +465,7 @@ function frame(now) {
       alertUser();
     }
     setState("ok");
-    setDirUI("ok", ICON_OK, "Kıble yönündesiniz");
+    setDirUI("ok", ICON_OK, "Kıble yönündesiniz!");
     dirDeg.textContent = "";
   } else {
     setState("bad");
@@ -564,7 +548,6 @@ async function getLocation() {
 function applyLocation(lat, lon) {
   S.qibla = calculateQibla(lat, lon);
   $("qibla").textContent = S.qibla.toFixed(1) + "°";
-  $("dist").textContent = Math.round(distanceKm(lat, lon)).toLocaleString("tr-TR") + " km";
 }
 
 // Sensör MANYETİK kuzeyi verir, kıble açısı GERÇEK kuzeye göredir (Türkiye'de fark ≈ 5–6°).
@@ -596,6 +579,24 @@ document.addEventListener("visibilitychange", () => {
  * ===================================================================== */
 const startBtn = $("startBtn"), statusEl = $("status");
 function setStatus(msg, err) { statusEl.textContent = msg; statusEl.classList.toggle("err", !!err); }
+
+/* Sensör kalibrasyon doğruluğu (Android): 0 güvenilmez, 1 düşük → uyarı; 2 orta, 3 yüksek → gizle */
+const calibEl = $("calib");
+function showCalib(level) {
+  if (Number.isFinite(level)) calibEl.hidden = level > 1;
+}
+
+let accuracyBound = false;
+async function startAccuracyWatch() {
+  if (!isNativeApp()) return;
+  try {
+    if (!accuracyBound) {
+      accuracyBound = true;
+      await getPlugin().addListener("accuracy", e => showCalib(e && e.level));
+    }
+    await nativeCall("KibleNative", "startAccuracy", {});
+  } catch (_) { /* uyarı isteğe bağlıdır; pusula çalışmaya devam eder */ }
+}
 
 let sensorTimer = null;
 
@@ -635,6 +636,7 @@ async function startCompass() {
     const pos = await getLocation();
     applyLocation(pos.coords.latitude, pos.coords.longitude);
     await loadDeclination(pos);
+    startAccuracyWatch();
 
     S.started = true;
     keepAwake();
@@ -682,28 +684,40 @@ if (new URLSearchParams(location.search).has("demo")) {
     ctx.fillText("\u{1F54B}", N / 2, N / 2);
 
     const d = ctx.getImageData(0, 0, N, N).data;
-    let x0 = N, y0 = N, x1 = -1, y1 = -1, colored = 0;
+    let x0 = N, y0 = N, x1 = -1, y1 = -1;          // yumuşak kenarlı tüm piksellerin sınırı (kırpma)
+    let sx0 = N, sy0 = N, sx1 = -1, sy1 = -1;      // belirgin piksellerin sınırı (gölge/saçak hariç)
+    let sum = 0, mx = 0, my = 0, colored = 0;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = (y * N + x) * 4;
-      if (d[i + 3] < 24) continue;
+      const i = (y * N + x) * 4, a = d[i + 3];
+      if (a < 24) continue;
       if (x < x0) x0 = x; if (x > x1) x1 = x;
       if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (d[i] - d[i + 2] > 70) colored++;       // altın şerit → gerçek renkli emoji
+      sum += a; mx += a * x; my += a * y;           // ağırlık merkezi için
+      if (a >= 128) {
+        if (x < sx0) sx0 = x; if (x > sx1) sx1 = x;
+        if (y < sy0) sy0 = y; if (y > sy1) sy1 = y;
+      }
+      if (d[i] - d[i + 2] > 70) colored++;           // altın şerit → gerçek renkli emoji
     }
-    if (x1 < 0 || colored < 20) return;           // emoji çizilemedi → yedek
+    if (x1 < 0 || sx1 < 0 || colored < 20) return;   // emoji çizilemedi → yedek
+
+    // Merkez: belirgin şeklin sınır kutusu merkezi ile görsel ağırlık merkezinin ortası.
+    // (Sadece sınır kutusu kullanılırsa küp altta ağır kaldığı için aşağı kayık görünür.)
+    const cx = ((sx0 + sx1 + 1) / 2 + (mx / sum + 0.5)) / 2;
+    const cy = ((sy0 + sy1 + 1) / 2 + (my / sum + 0.5)) / 2;
 
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
     const out = document.createElement("canvas");
     out.width = w; out.height = h;
     out.getContext("2d").drawImage(cv, x0, y0, w, h, 0, 0, w, h);
 
-    const k = 27 / Math.max(w, h);                // rozet içine sığacak boyut (halka r=20)
+    const k = 27 / Math.max(sx1 - sx0 + 1, sy1 - sy0 + 1);   // belirgin şekil rozet içine sığsın (halka r=20)
     const img = $("kaabaImg");
     img.setAttribute("href", out.toDataURL("image/png"));
     img.setAttribute("width", (w * k).toFixed(2));
     img.setAttribute("height", (h * k).toFixed(2));
-    img.setAttribute("x", (-w * k / 2).toFixed(2));
-    img.setAttribute("y", (-h * k / 2).toFixed(2));
+    img.setAttribute("x", (-(cx - x0) * k).toFixed(2));      // (cx, cy) noktası halka merkezine (0,0) oturur
+    img.setAttribute("y", (-(cy - y0) * k).toFixed(2));
     img.setAttribute("visibility", "visible");
     $("kaabaFallback").setAttribute("visibility", "hidden");
   } catch (_) { /* yedek vektör Kâbe kalır */ }
